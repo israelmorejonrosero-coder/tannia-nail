@@ -92,9 +92,9 @@ dialog.full{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:non
 <dialog id="dlg"><button class="ic x" aria-label="Cerrar" data-i18n-aria="close">×</button><div id="body"></div></dialog>
 <div id="print"></div>
 <script>
-const SB_URL = "sb_publishable_h3X_KFFbSHTk_9QEuWg5nQ_mQXG0MyE";
+const SB_URL = "https://asdppsoqtdavyajixrja.supabase.co";
 const SB_KEY = "sb_publishable_h3X_KFFbSHTk_9QEuWg5nQ_mQXG0MyE";
-const BASE = SB_URL.trim().replace(/\/+$/,"");
+const BASE = SB_URL.trim().replace(/\/+$/,"").replace(/\/rest\/v1$/,"");
 const ADMIN_PIN = "1234"; // solo modo local
 const ADMIN_EMAIL = "tanniarivera_@hotmail.com";
 // Pega aquí las rutas de tus fotos, p. ej. "fotos/kapping.jpg"
@@ -238,7 +238,7 @@ const askUrl=l=>"https://wa.me/593984932777?text="+encodeURIComponent(l.length==
 function consult(i){window.open(askUrl([i]),"_blank","noopener")}
 const cta=i=>`<button class="btn" onclick="${ASK[i]?"consult":"book"}(${i})">${ASK[i]?WA+" "+T("Consultar por WhatsApp","Ask on WhatsApp"):T("Reservar ahora","Book now")}</button>`;
 /* Reserva en 3 pasos */
-let d={},month,busy=[],fail=false;
+let d={},month,busy=[],fail=false,why="";
 const picked=()=>[...sel].map(i=>S[i]);
 function info(){const l=[...sel].filter(i=>!ASK[i]).map(i=>S[i]);return{l,t:l.reduce((a,s)=>a+s[3],0),m:l.reduce((a,s)=>a+s[4],0),extra:l.some(s=>!s[3])}}
 const totalText=(t,x)=>x?(t?T("desde ","from ")+money(t):T("por confirmar","to be confirmed")):money(t);
@@ -257,9 +257,9 @@ const range=h=>h+" – "+String(+h.slice(0,2)+1).padStart(2,"0")+h.slice(2);
 const full=(l,h)=>l.filter(x=>x==h).length>=CUPOS;
 const ACTIVE=["Confirmada","Pendiente"];
 const getBusy=async f=>{if(!remote)return local().filter(c=>c.fecha==f&&ACTIVE.includes(c.estado)).map(c=>c.hora);
- const x=await fetch(BASE+"/rest/v1/rpc/horas_ocupadas",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({d:f})});if(!x.ok)throw 0;return x.json()};
+ const x=await fetch(BASE+"/rest/v1/rpc/horas_ocupadas",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({d:f})});if(!x.ok)throw x.status;return x.json()};
 async function pick(f){if(f!=d.fecha)d.hora="";d.fecha=f;let l=[],bad=false;
- if(f)try{l=await getBusy(f)}catch{bad=true}
+ if(f)try{l=await getBusy(f)}catch(e){bad=true;why=typeof e=="number"?"error "+e:"sin conexión";console.error("Supabase:",why,e)}
  if(f!=d.fecha)return;busy=l;fail=bad;if(fail||(d.hora&&taken(d.hora)))d.hora="";step2()}
 const mins=h=>h.slice(0,2)*60+ +h.slice(3);
 function taken(h){return full(busy,h)||d.fecha==today()&&mins(h)<=mins(new Date().toLocaleTimeString("en-GB",{timeZone:"America/Guayaquil"}))}
@@ -268,8 +268,8 @@ function step2(){const [y,m]=month.split("-").map(Number),first=(new Date(y,m-1,
  const av={"Un día antes":"The day before","El mismo día":"Same day","No hace falta":"Not needed"};
  open(head(2)+`<div class="month"><button class="btn alt" data-m="-1">&lt; ${T("Anterior","Previous")}</button><b>${new Date(y,m-1).toLocaleDateString(lang,{month:"long",year:"numeric"})}</b><button class="btn alt" data-m="1">${T("Siguiente","Next")} &gt;</button></div>
  <div class="cal">${T("Lu Ma Mi Ju Vi Sá Do","Mo Tu We Th Fr Sa Su").split(" ").map(x=>`<small>${x}</small>`).join("")}${"<span></span>".repeat(first)}${days}</div>
- <p>${d.fecha?d.fecha:T("Elige un día para ver las horas.","Pick a day to see times.")}</p>${fail?`<p class="box">${T("No pudimos revisar la disponibilidad. Toca el día otra vez para reintentar.","Availability could not be checked. Tap the day again to retry.")}</p>`:""}
- <div class="hours">${d.fecha?SLOTS(d.fecha).map(h=>{const t=fail||taken(h);return`<button data-h="${h}" class="${h==d.hora?"on":""}" ${t?"disabled":""}>${range(h)}${t?"<br>"+T("No disponible","Unavailable"):""}</button>`}).join(""):""}</div>
+ <p>${d.fecha?d.fecha:T("Elige un día para ver las horas.","Pick a day to see times.")}</p>${fail?`<p class="box">${T("No pudimos revisar la disponibilidad. Toca el día otra vez para reintentar.","Availability could not be checked. Tap the day again to retry.")} <small>(${why})</small></p>`:""}
+ <div class="hours">${d.fecha&&!fail?SLOTS(d.fecha).map(h=>{const t=taken(h);return`<button data-h="${h}" class="${h==d.hora?"on":""}" ${t?"disabled":""}>${range(h)}${t?"<br>"+T("No disponible","Unavailable"):""}</button>`}).join(""):""}</div>
  <p style="margin-top:14px">${T("¿Deseas recibir un recordatorio?","Would you like a reminder?")}</p>${Object.keys(av).map(k=>`<label class="box radio"><input type="radio" name="av" value="${k}" ${d.aviso==k?"checked":""}>${T(k,av[k])}</label>`).join("")}
  <p id="err" role="alert"></p><div class="row"><button class="btn alt" id="back">${T("Volver","Back")}</button><button class="btn" id="go">${T("Continuar","Continue")}</button></div>`);
  $$("[data-m]").forEach(b=>b.onclick=()=>{const x=new Date(Date.UTC(y,m-1+ +b.dataset.m,1)).toISOString().slice(0,7);if(x>=today().slice(0,7)){month=x;step2()}});
